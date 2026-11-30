@@ -1,3 +1,4 @@
+//setup 
 unsigned int shown_seconds;
 
 void setup_tick(void) {
@@ -28,4 +29,32 @@ void show_target(unsigned char col, unsigned char row) {
     if (col) t[2] = '0' + col;
     if (row) t[6] = '0' + row;
     lcd_string(LINE2, t);
+}
+
+//Placement of the ships
+unsigned char place_ship(unsigned char boat, unsigned char size,
+                         unsigned char col, unsigned char row, char dir) {
+    int dc = 0, dr = 0, c, r;
+    unsigned char i;
+
+    if (dir == 'A')      dr = 1;     // down
+    else if (dir == 'B') dc = 1;     // right
+    else                 dc = -1;    // left
+
+    for (i = 0; i < size; i++) {     // check every cell first
+        c = col + dc * i;
+        r = row + dr * i;
+        if (c < 1 || c > 8 || r < 1 || r > 8 || ships[r - 1][c - 1]) return 0;
+    }
+    for (i = 0; i < size; i++)       // then place it
+        ships[row - 1 + dr * i][col - 1 + dc * i] = boat;
+    return 1;
+}
+
+void send_map(void) {
+    unsigned char r, c;
+    send_char(MSG_MAP);
+    for (r = 0; r < 8; r++)
+        for (c = 0; c < 8; c++)
+            send_char('0' + ships[r][c]);
 }
