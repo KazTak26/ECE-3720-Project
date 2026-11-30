@@ -1,0 +1,31 @@
+unsigned int shown_seconds;
+
+void setup_tick(void) {
+    char t[9] = "TIME0:00";
+
+    service_link();
+    if (seconds_left == shown_seconds) return;
+    shown_seconds = seconds_left;
+
+    t[4] = '0' + seconds_left / 60;
+    t[6] = '0' + (seconds_left % 60) / 10;
+    t[7] = '0' + seconds_left % 10;
+    lcd_string(LINE4, t);
+}
+
+char setup_key(char lo, char hi) {
+    char k;
+    for (;;) {
+        setup_tick();
+        if (timed_out) return 0;
+        k = key_poll();
+        if (k >= lo && k <= hi) return k;
+    }
+}
+
+void show_target(unsigned char col, unsigned char row) {
+    char t[9] = "C:  R:  ";
+    if (col) t[2] = '0' + col;
+    if (row) t[6] = '0' + row;
+    lcd_string(LINE2, t);
+}
