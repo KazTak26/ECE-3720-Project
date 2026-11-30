@@ -58,3 +58,93 @@ void send_map(void) {
         for (c = 0; c < 8; c++)
             send_char('0' + ships[r][c]);
 }
+
+// One setup attempt. 1 = done, 0 = timer ran out (restart setup)
+unsigned char setup_attempt(void) {
+    unsigned char sizes[4] = {2, 2, 3, 3};
+    unsigned char n, r, c, col, row;
+    char dir, my_round = '0' + setup_round % 10;
+    char ship_text[9] = "SHIP 0/4";
+    char len_text[9]  = "LENGTH 0";
+    unsigned int start;
+
+    // clear everything
+    for (r = 0; r < 8; r++)
+        for (c = 0; c < 8; c++)
+            ships[r][c] = their_shots[r][c] = 0;
+    for (n = 0; n < 4; n++) lives[n] = 0;   
+    boats_left = 0;
+    other_ready_round = 0;
+    opp_map_received = 0;
+
+    rgb(0);
+    draw_grid(1);
+    start_timer(SETUP_SECONDS);
+    shown_seconds = 0xFFFF;                 
+
+    // place ships in order 2, 2, 3, 3
+    n = 0;
+    while (n < 4) {
+        ship_text[5] = '1' + n;
+        len_text[7]  = '0' + sizes[n];
+        lcd_string(LINE1, ship_text);
+        lcd_string(LINE3, len_text);
+        show_target(0, 0);
+
+        if (!(col = setup_key('1', '8'))) return 0;
+        col -= '0';
+        show_target(col, 0);
+
+        if (!(row = setup_key('1', '8'))) return 0;
+        row -= '0';
+        show_target(col, row);
+
+        lcd_string(LINE3, "A/B/C?  ");
+        if (!(dir = setup_key('A', 'C'))) return 0;
+
+        if (place_ship(n + 1, sizes[n], col, row, dir)) {
+            draw_grid(1);
+            n++;
+        } else {
+            lcd_string(LINE3, "BAD SPOT");   
+            wait(800);                       
+        }
+    }
+
+    // all 4 placed: light the bars + LEDs, tell the other board
+    for (n = 0; n < 4; n++) lives[n] = sizes[n];
+    boats_left = 4;
+    send_char(MSG_READY);
+    send_char(my_round);
+    lcd_string(LINE1, "READY   ");
+    lcd_string(LINE2, "        ");
+    lcd_string(LINE3, "WAITING ");
+
+    while (other_ready_round != my_round) { 
+        setup_tick();
+        if (timed_out) return 0;
+    }
+    stop_timer();
+
+    // swap ship maps, resend every 2 s until theirs arrives
+    lcd_string(LINE3, "SWAPPING");
+    send_map();
+    start = ms_ticks;
+    while (!opp_map_received) {
+        service_link();
+        if ((unsigned int)(ms_ticks - start) > 2000) {
+            send_map();
+            start = ms_ticks;
+        }
+    }
+    return 1;
+}
+
+void state_setup(void) {
+    setup_round = 0;
+    while (!setup_attempt()) {
+        lcd_string(LINE3, "TIME UP!");      
+        wait(1500);
+        setup_round++;
+    }
+}
