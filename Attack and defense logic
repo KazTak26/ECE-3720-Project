@@ -1,0 +1,96 @@
+unsigned char attack_number(void) {
+    char k;
+    for (;;) {
+        service_link();
+        k = key_poll();
+        if (k >= '1' && k <= '8') return (unsigned char)(k - '0');
+    }
+}
+
+unsigned char attack_turn(void) {
+    unsigned char col, row, boat;
+    unsigned int start;
+
+    draw_grid(0);
+    show_target(0, 0);
+    lcd_string(LINE2, "        ");
+    lcd_string(LINE4, "FIRE!   ");
+
+    for (;;) {
+        col = attack_number();
+        show_target(col, 0);
+        lcd_string(LINE2, "        ");
+        row = attack_number();
+        show_target(col, row);
+        if (my_shots[row - 1][col - 1] == 0) break;
+        lcd_string(LINE2, "TAKEN   ");
+    }
+
+    lcd_string(LINE2, "SENDING ");
+    ack_pending = 0;
+    for (;;) {
+        send_char(MSG_FIRE);
+        send_char('0' + col);
+        send_char('0' + row);
+        start = ms_ticks;
+        while ((unsigned int)(ms_ticks - start) < 3000) {
+            service_link();
+            if (ack_pending && ack_col == col && ack_row == row) break;
+        }
+        if (ack_pending && ack_col == col && ack_row == row) break;
+    }
+    ack_pending = 0;
+
+    boat = opp_ships[row - 1][col - 1];
+
+    if (boat == 0) {
+        my_shots[row - 1][col - 1] = 1;
+        draw_grid(0);
+        lcd_string(LINE2, "MISS    ");
+        feedback_miss();
+        return 0;
+    }
+
+    my_shots[row - 1][col - 1] = 2;
+    opp_lives[boat - 1]--;
+    draw_grid(0);
+
+    if (opp_lives[boat - 1] > 0) {
+        lcd_string(LINE2, "HIT!    ");
+        feedback_hit();
+        return 0;
+    }
+
+    opp_boats_left--;
+    lcd_string(LINE2, "SUNK!   ");
+    feedback_sink();
+    return (unsigned char)(opp_boats_left == 0);
+}
+
+unsigned char defend_turn(void) {
+    unsigned char col, row, boat;
+
+    draw_grid(1);
+    show_target(0, 0);
+    lcd_string(LINE2, "        ");
+    lcd_string(LINE4, "WAIT... ");
+
+    for (;;) {
+        service_link();
+        if (fire_pending) {
+            fire_pending = 0;
+            col = fire_col;
+            row = fire_row;
+            if (col >= 1 && col <= 8 && row >= 1 && row <= 8 &&
+                their_shots[row - 1][col - 1] == 0) break;
+
+        }
+    }
+    show_target(col, row);
+
+    boat = ships[row - 1][col - 1];
+
+    if (boat == 0) {
+        their_shots[row - 1][col - 1] = 1;
+        draw_grid(1);
+        lcd_string(LINE2, "MISS    ");
