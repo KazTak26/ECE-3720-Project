@@ -1,0 +1,20 @@
+void state_gameover(unsigned char won) {
+    unsigned char me_again = 0;
+    char k;
+
+    lcd_string(LINE2, won ? "YOU WIN!" : "YOU LOSE");
+    lcd_string(LINE3, "PRESS # ");
+    lcd_string(LINE4, "TO PLAY ");
+    feedback_gameover();
+
+    while (!(me_again && other_again)) {
+        service_link();
+        k = key_poll();
+        if (k == '#' && !me_again) {
+            me_again = 1;
+            send_char(MSG_AGAIN);
+            lcd_string(LINE4, "WAITING ");
+        }
+    }
+    rgb(0);
+}
